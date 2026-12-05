@@ -70,7 +70,7 @@ export class SupabaseAdapter implements DataAdapter {
   async insert<K extends CollectionKey>(collection: K, row: EntityOf<K>): Promise<void> {
     const { error } = await this.client
       .from(TABLES[collection])
-      .insert({ ...(row as Record<string, unknown>), user_id: this.userId });
+      .insert({ ...(row as unknown as Record<string, unknown>), user_id: this.userId });
     if (error) throw new Error(error.message);
   }
 
@@ -109,7 +109,7 @@ export class SupabaseAdapter implements DataAdapter {
     const supabase = this.client;
 
     for (const key of this.collectionKeys()) {
-      const rows = snapshot[key] as Array<Record<string, unknown>>;
+      const rows = snapshot[key] as unknown as Array<Record<string, unknown>>;
       if (!rows || rows.length === 0) continue;
       const payload = rows.map((row) => ({ ...row, user_id: this.userId }));
       const { error } = await supabase.from(TABLES[key]).insert(payload);

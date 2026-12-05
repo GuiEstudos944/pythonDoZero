@@ -38,3 +38,17 @@ export function formatDateBR(value: string | Date): string {
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("pt-BR");
 }
+
+/** Gera um resumo em texto puro a partir de um conteudo Markdown. */
+export function excerpt(markdown: string, length = 160): string {
+  const plain = markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`]*`/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[#>*_~-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return plain.length > length ? `${plain.slice(0, length).trimEnd()}...` : plain;
+}
+
