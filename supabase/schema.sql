@@ -308,5 +308,3 @@ create trigger on_auth_user_created
 
 -- Recarrega o cache de schema do PostgREST (Supabase API).
 notify pgrst, 'reload schema';
-
--- Fim do schema.
