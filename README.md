@@ -79,13 +79,9 @@ npm run lint    # análise estática
    - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - **anon public key** → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 5. **Preencha o `.env.local`** com esses valores (veja a seção abaixo) e reinicie o `npm run dev`.
-6. **Pronto.** Ao abrir o app, faça login. Seu primeiro snapshot já vem com as 6 fases do roadmap.
+6. **Pronto.** Ao abrir o app, faça login e carregue o roadmap inicial (veja abaixo).
 
-> **Seed manual do roadmap (opcional):** com o usuário logado, rode no SQL Editor:
-> ```sql
-> select public.seed_pyjourney_roadmap();
-> ```
-> Isso insere as 6 fases com seus tópicos para o usuário autenticado. Você também pode usar o botão **"Roadmap sugerido"** dentro da página Roadmap.
+> **Seed do roadmap (opcional):** o roadmap inicial (as 6 fases e seus tópicos) é gerado a partir do arquivo [`roadmap.md`](./roadmap.md) na raiz do projeto. Para carregá-lo no banco, abra [`supabase/seed.sql`](./supabase/seed.sql), **ajuste o e-mail** da sua conta na variável `v_email`, cole no **SQL Editor** e clique em **Run**. O script é idempotente: se o usuário já tiver fases, ele é ignorado. Você também pode usar o botão **"Roadmap sugerido"** dentro da página Roadmap do app.
 
 ---
 
@@ -151,9 +147,12 @@ Pronto — seu PyJourney estará no ar.
 │   ├── stats.ts date.ts      # Cálculos de progresso, streak e datas
 │   ├── export.ts             # Exportação/importação
 │   ├── constants.ts utils.ts
-│   └── roadmap-seed.ts       # Seed inicial do roadmap
+│   └── roadmap-seed.ts       # Seed inicial do roadmap (a partir de roadmap.md)
 ├── types/                    # Modelos de dados (TypeScript)
-└── supabase/schema.sql       # Tabelas + RLS + seed (rode no Supabase)
+├── supabase/
+│   ├── schema.sql            # Tabelas + RLS (rode no Supabase)
+│   └── seed.sql              # Seed do roadmap a partir de roadmap.md
+└── roadmap.md                # Fonte do roadmap inicial
 ```
 
 **Arquitetura de dados:** o app conversa com uma interface `DataAdapter`. Se o Supabase estiver configurado e houver usuário logado, usa o `SupabaseAdapter` (Postgres + RLS); caso contrário, usa o `LocalAdapter` (localStorage). Isso permite trocar de modo sem alterar a UI.

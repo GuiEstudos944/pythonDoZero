@@ -4,9 +4,8 @@
 -- Como rodar:
 --   1. Abra o painel do Supabase > SQL Editor > New query.
 --   2. Cole TODO o conteudo deste arquivo e clique em "Run".
---   3. (Opcional) Apos criar sua conta e fazer o primeiro login no app,
---      rode: select public.seed_pyjourney_roadmap();
---      para pre-carregar as 6 fases do roadmap.
+--   3. (Opcional) Para pre-carregar as 6 fases do roadmap, rode depois o
+--      arquivo supabase/seed.sql (ajuste o e-mail no topo dele).
 --      Voce tambem pode usar o botao "Roadmap sugerido" dentro do app.
 -- ==================================================================
 
@@ -236,53 +235,10 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ------------------------------------------------------------------
--- 5) SEED OPCIONAL DO ROADMAP
---    Rode manualmente:  select public.seed_pyjourney_roadmap();
+-- 5) SEED DO ROADMAP
+--    O seed nao fica mais aqui: para carregar o roadmap inicial
+--    (a partir de roadmap.md), rode o arquivo supabase/seed.sql.
+--    Ele e idempotente e direcionado por e-mail de usuario.
 -- ------------------------------------------------------------------
-create or replace function public.seed_pyjourney_roadmap()
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_user  uuid := auth.uid();
-  v_phase uuid;
-  p       record;
-begin
-  if v_user is null then
-    raise exception 'Nenhum usuario autenticado. Faca login antes de rodar o seed.';
-  end if;
-
-  if exists (select 1 from public.phases where user_id = v_user) then
-    return; -- ja possui roadmap
-  end if;
-
-  for p in
-    select * from (values
-      (0, 'Preparacao', 'Ambiente pronto para comecar a programar.', '#3776AB',
-        array['Instalar Python e pip','Configurar VS Code + extensoes','Ambientes virtuais (venv)','Rodar o primeiro script','PEP 8 e estilo de codigo']),
-      (1, 'Fundamentos', 'A base da linguagem que sustenta tudo.', '#FFD43B',
-        array['Variaveis e tipos de dados','Operadores e expressoes','Condicionais (if / elif / else)','Lacos de repeticao (for / while)','Listas, tuplas e dicionarios','Funcoes e parametros','Strings e f-strings','Compreensao de listas','Tratamento de excecoes','Modulos e pacotes']),
-      (2, 'Intermediario', 'Escrever codigo limpo, reutilizavel e testado.', '#22c55e',
-        array['Programacao Orientada a Objetos (classes, heranca)','Decorators','Geradores e iterators','Lambdas e funcoes de alta ordem','Type hints / tipagem estatica','Context managers (with)','Manipulacao de arquivos','Expressoes regulares','Testes com pytest','Dependencias com Poetry']),
-      (3, 'Ferramentas do dia a dia', 'O ferramental de quem entrega software de verdade.', '#f97316',
-        array['Git e GitHub (basico)','Git avancado (branches, merge, rebase)','Docker (containers e imagens)','docker-compose','SQL e bancos relacionais (Postgres)','ORMs (SQLAlchemy)','Variaveis de ambiente e dotenv','Logging','Linters e formatadores (ruff, black, mypy)','CI/CD com GitHub Actions']),
-      (4, 'Criando sistemas', 'Transformar conhecimento em aplicacoes reais.', '#a855f7',
-        array['Requisicoes HTTP com requests / httpx','APIs REST com FastAPI','Pydantic e validacao','Autenticacao e JWT','FastAPI + SQLAlchemy + Postgres','Migracoes com Alembic','Web scraping com BeautifulSoup','Automacao de tarefas com scripts','Analise de dados com Pandas','Deploy de APIs']),
-      (5, 'Projetos de portfolio', 'Construir, publicar e mostrar o que voce sabe fazer.', '#ec4899',
-        array['CLI de tarefas (to-do)','API REST com FastAPI + Postgres','Dashboard de dados com Pandas','Bot de automacao','Web scraper + banco de dados','Sistema completo (auth + testes + deploy)'])
-    ) as t(pos, title, description, color, topics)
-  loop
-    insert into public.phases (user_id, title, description, color, position)
-    values (v_user, p.title, p.description, p.color, p.pos)
-    returning id into v_phase;
-
-    insert into public.topics (user_id, phase_id, title, position, completed)
-    select v_user, v_phase, u.topic, u.ord - 1, false
-    from unnest(p.topics) with ordinality as u(topic, ord);
-  end loop;
-end;
-$$;
 
 -- Fim do schema.
