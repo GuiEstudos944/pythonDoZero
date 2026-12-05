@@ -1,24 +1,34 @@
 -- ==================================================================
 -- PyJourney - schema do Supabase (Postgres + Auth + Row Level Security)
 -- ------------------------------------------------------------------
+-- Este arquivo contem TODAS as tabelas que o codigo do app usa.
+-- Os nomes de tabelas e colunas batem EXATAMENTE com:
+--   - lib/data/adapter.ts         (mapa TABLES)
+--   - lib/data/supabase-adapter.ts (queries select/insert/update/delete)
+--   - types/index.ts              (modelos de dados)
+--
+-- Tabelas do app:
+--   phases, topics, notes, snippets, diary_entries, projects, project_tasks,
+--   exercises, error_logs, flashcards, resources  +  user_settings
+--
 -- Como rodar:
---   1. Abra o painel do Supabase > SQL Editor > New query.
+--   1. Supabase > SQL Editor > New query.
 --   2. Cole TODO o conteudo deste arquivo e clique em "Run".
---   3. (Opcional) Para pre-carregar as 6 fases do roadmap, rode depois o
---      arquivo supabase/seed.sql (ajuste o e-mail no topo dele).
---      Voce tambem pode usar o botao "Roadmap sugerido" dentro do app.
+--   3. (Opcional) Rode supabase/seed.sql para carregar o roadmap inicial.
 -- ==================================================================
 
 create extension if not exists "pgcrypto";
 
 -- ------------------------------------------------------------------
 -- 1) TABELAS
+--    user_id referencia auth.users e tem default auth.uid().
+--    id uuid com default gen_random_uuid(); created_at timestamptz.
 -- ------------------------------------------------------------------
 
 -- Fases do roadmap
 create table if not exists public.phases (
   id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references auth.users (id) on delete cascade,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title       text not null,
   description text,
   position    integer not null default 0,
@@ -29,7 +39,7 @@ create table if not exists public.phases (
 -- Topicos de cada fase
 create table if not exists public.topics (
   id           uuid primary key default gen_random_uuid(),
-  user_id      uuid not null references auth.users (id) on delete cascade,
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
   phase_id     uuid not null references public.phases (id) on delete cascade,
   title        text not null,
   description  text,
@@ -42,7 +52,7 @@ create table if not exists public.topics (
 -- Anotacoes (documentacao em Markdown)
 create table if not exists public.notes (
   id         uuid primary key default gen_random_uuid(),
-  user_id    uuid not null references auth.users (id) on delete cascade,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title      text not null,
   content    text not null default '',
   category   text,
@@ -56,7 +66,7 @@ create table if not exists public.notes (
 -- Snippets de codigo
 create table if not exists public.snippets (
   id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references auth.users (id) on delete cascade,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title       text not null,
   language    text not null default 'python',
   description text,
@@ -65,10 +75,10 @@ create table if not exists public.snippets (
   created_at  timestamptz not null default now()
 );
 
--- Diario de estudo
+-- Diario de estudo (colecao "diary" no app)
 create table if not exists public.diary_entries (
   id           uuid primary key default gen_random_uuid(),
-  user_id      uuid not null references auth.users (id) on delete cascade,
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
   entry_date   date not null,
   minutes      integer not null default 0,
   studied      text not null default '',
@@ -80,7 +90,7 @@ create table if not exists public.diary_entries (
 -- Projetos
 create table if not exists public.projects (
   id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references auth.users (id) on delete cascade,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
   name        text not null,
   status      text not null default 'idea' check (status in ('idea', 'in_progress', 'done')),
   description text,
@@ -91,10 +101,10 @@ create table if not exists public.projects (
   created_at  timestamptz not null default now()
 );
 
--- Tarefas de cada projeto
+-- Tarefas de cada projeto (colecao "projectTasks" no app)
 create table if not exists public.project_tasks (
   id         uuid primary key default gen_random_uuid(),
-  user_id    uuid not null references auth.users (id) on delete cascade,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
   project_id uuid not null references public.projects (id) on delete cascade,
   title      text not null,
   done       boolean not null default false,
@@ -105,7 +115,7 @@ create table if not exists public.project_tasks (
 -- Exercicios resolvidos
 create table if not exists public.exercises (
   id         uuid primary key default gen_random_uuid(),
-  user_id    uuid not null references auth.users (id) on delete cascade,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title      text not null,
   statement  text not null default '',
   solution   text not null default '',
@@ -114,10 +124,10 @@ create table if not exists public.exercises (
   created_at timestamptz not null default now()
 );
 
--- Caderno de erros
+-- Caderno de erros (colecao "errors" no app)
 create table if not exists public.error_logs (
   id            uuid primary key default gen_random_uuid(),
-  user_id       uuid not null references auth.users (id) on delete cascade,
+  user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title         text not null,
   error_message text not null default '',
   cause         text,
@@ -128,7 +138,7 @@ create table if not exists public.error_logs (
 -- Flashcards (revisao espacada)
 create table if not exists public.flashcards (
   id               uuid primary key default gen_random_uuid(),
-  user_id          uuid not null references auth.users (id) on delete cascade,
+  user_id          uuid not null default auth.uid() references auth.users (id) on delete cascade,
   front            text not null,
   back             text not null,
   deck             text,
@@ -141,7 +151,7 @@ create table if not exists public.flashcards (
 -- Recursos de estudo
 create table if not exists public.resources (
   id         uuid primary key default gen_random_uuid(),
-  user_id    uuid not null references auth.users (id) on delete cascade,
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title      text not null,
   url        text,
   type       text not null default 'course' check (type in ('course', 'video', 'article', 'book')),
@@ -150,9 +160,9 @@ create table if not exists public.resources (
   created_at timestamptz not null default now()
 );
 
--- Configuracoes do usuario
+-- Configuracoes do usuario (uma linha por usuario; user_id e a chave primaria)
 create table if not exists public.user_settings (
-  user_id           uuid primary key references auth.users (id) on delete cascade,
+  user_id           uuid primary key default auth.uid() references auth.users (id) on delete cascade,
   weekly_goal_hours integer not null default 7,
   display_name      text,
   updated_at        timestamptz not null default now()
@@ -161,56 +171,62 @@ create table if not exists public.user_settings (
 -- ------------------------------------------------------------------
 -- 2) INDICES
 -- ------------------------------------------------------------------
-create index if not exists phases_user_idx          on public.phases (user_id);
-create index if not exists topics_user_idx          on public.topics (user_id);
-create index if not exists topics_phase_idx         on public.topics (phase_id);
-create index if not exists notes_user_idx           on public.notes (user_id);
-create index if not exists snippets_user_idx        on public.snippets (user_id);
-create index if not exists diary_user_idx           on public.diary_entries (user_id);
-create index if not exists projects_user_idx        on public.projects (user_id);
-create index if not exists project_tasks_user_idx   on public.project_tasks (user_id);
+create index if not exists phases_user_idx           on public.phases (user_id);
+create index if not exists topics_user_idx           on public.topics (user_id);
+create index if not exists topics_phase_idx          on public.topics (phase_id);
+create index if not exists notes_user_idx            on public.notes (user_id);
+create index if not exists snippets_user_idx         on public.snippets (user_id);
+create index if not exists diary_user_idx            on public.diary_entries (user_id);
+create index if not exists projects_user_idx         on public.projects (user_id);
+create index if not exists project_tasks_user_idx    on public.project_tasks (user_id);
 create index if not exists project_tasks_project_idx on public.project_tasks (project_id);
-create index if not exists exercises_user_idx       on public.exercises (user_id);
-create index if not exists error_logs_user_idx      on public.error_logs (user_id);
-create index if not exists flashcards_user_idx      on public.flashcards (user_id);
-create index if not exists resources_user_idx       on public.resources (user_id);
+create index if not exists exercises_user_idx        on public.exercises (user_id);
+create index if not exists error_logs_user_idx       on public.error_logs (user_id);
+create index if not exists flashcards_user_idx       on public.flashcards (user_id);
+create index if not exists resources_user_idx        on public.resources (user_id);
 
 -- ------------------------------------------------------------------
--- 3) ROW LEVEL SECURITY (cada registro pertence ao seu usuario)
+-- 3) ROW LEVEL SECURITY
+--    Uma policy por operacao (select, insert, update, delete) por tabela,
+--    restrita a user_id = auth.uid().
 -- ------------------------------------------------------------------
-alter table public.phases         enable row level security;
-alter table public.topics         enable row level security;
-alter table public.notes          enable row level security;
-alter table public.snippets       enable row level security;
-alter table public.diary_entries  enable row level security;
-alter table public.projects       enable row level security;
-alter table public.project_tasks  enable row level security;
-alter table public.exercises      enable row level security;
-alter table public.error_logs     enable row level security;
-alter table public.flashcards     enable row level security;
-alter table public.resources      enable row level security;
-alter table public.user_settings  enable row level security;
-
 do $$
 declare
   tbl text;
 begin
   foreach tbl in array array[
     'phases', 'topics', 'notes', 'snippets', 'diary_entries', 'projects',
-    'project_tasks', 'exercises', 'error_logs', 'flashcards', 'resources'
+    'project_tasks', 'exercises', 'error_logs', 'flashcards', 'resources',
+    'user_settings'
   ]
   loop
-    execute format('drop policy if exists %I on public.%I;', tbl || '_owner', tbl);
+    execute format('alter table public.%I enable row level security;', tbl);
+
+    execute format('drop policy if exists %I on public.%I;', tbl || '_select', tbl);
     execute format(
-      'create policy %I on public.%I for all using (auth.uid() = user_id) with check (auth.uid() = user_id);',
-      tbl || '_owner', tbl
+      'create policy %I on public.%I for select using (user_id = auth.uid());',
+      tbl || '_select', tbl
+    );
+
+    execute format('drop policy if exists %I on public.%I;', tbl || '_insert', tbl);
+    execute format(
+      'create policy %I on public.%I for insert with check (user_id = auth.uid());',
+      tbl || '_insert', tbl
+    );
+
+    execute format('drop policy if exists %I on public.%I;', tbl || '_update', tbl);
+    execute format(
+      'create policy %I on public.%I for update using (user_id = auth.uid()) with check (user_id = auth.uid());',
+      tbl || '_update', tbl
+    );
+
+    execute format('drop policy if exists %I on public.%I;', tbl || '_delete', tbl);
+    execute format(
+      'create policy %I on public.%I for delete using (user_id = auth.uid());',
+      tbl || '_delete', tbl
     );
   end loop;
 end $$;
-
-drop policy if exists user_settings_owner on public.user_settings;
-create policy user_settings_owner on public.user_settings
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- ------------------------------------------------------------------
 -- 4) CRIAR user_settings automaticamente para cada novo usuario
@@ -234,11 +250,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- ------------------------------------------------------------------
--- 5) SEED DO ROADMAP
---    O seed nao fica mais aqui: para carregar o roadmap inicial
---    (a partir de roadmap.md), rode o arquivo supabase/seed.sql.
---    Ele e idempotente e direcionado por e-mail de usuario.
--- ------------------------------------------------------------------
+-- Recarrega o cache de schema do PostgREST (Supabase API).
+notify pgrst, 'reload schema';
 
 -- Fim do schema.
