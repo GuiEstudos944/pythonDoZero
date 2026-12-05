@@ -5,17 +5,17 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useData } from "@/components/providers/data-provider";
+import { useRoadmap } from "@/components/providers/data-hooks";
 import { upcomingTopics } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 
 /** Proximos topicos do roadmap ainda nao concluidos. */
 export function UpcomingTopics({ limit = 5 }: { limit?: number }) {
-  const { data, update } = useData();
-  const items = upcomingTopics(data?.phases ?? [], data?.topics ?? [], limit);
+  const { phases, topics, updateTopic } = useRoadmap();
+  const items = upcomingTopics(phases, topics, limit);
 
   const toggle = (topicId: string, completed: boolean) =>
-    update("topics", topicId, {
+    updateTopic(topicId, {
       completed,
       completed_at: completed ? new Date().toISOString() : null,
     });

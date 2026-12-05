@@ -26,7 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useProjects, useProjectTasks } from "@/components/providers/data-hooks";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectStatus } from "@/types";
@@ -44,11 +44,12 @@ interface ProjectCardProps {
 
 /** Cartao de um projeto com checklist de tarefas e aprendizados. */
 export function ProjectCard({ project, onEdit }: ProjectCardProps) {
-  const { data, add, update, remove } = useData();
+  const { items: projectTasks, add, update, remove } = useProjectTasks();
+  const { remove: removeProject } = useProjects();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [draft, setDraft] = useState("");
 
-  const tasks = (data?.projectTasks ?? [])
+  const tasks = projectTasks
     .filter((task) => task.project_id === project.id)
     .sort((a, b) => a.position - b.position);
 
@@ -58,7 +59,7 @@ export function ProjectCard({ project, onEdit }: ProjectCardProps) {
   const addTask = async () => {
     const title = draft.trim();
     if (!title) return;
-    await add("projectTasks", {
+    await add({
       project_id: project.id,
       title,
       done: false,
@@ -157,7 +158,7 @@ export function ProjectCard({ project, onEdit }: ProjectCardProps) {
             >
               <Checkbox
                 checked={task.done}
-                onCheckedChange={(checked) => update("projectTasks", task.id, { done: checked === true })}
+                onCheckedChange={(checked) => update(task.id, { done: checked === true })}
                 aria-label={`Marcar "${task.title}" como concluída`}
               />
               <span
@@ -170,7 +171,7 @@ export function ProjectCard({ project, onEdit }: ProjectCardProps) {
               </span>
               <button
                 type="button"
-                onClick={() => remove("projectTasks", task.id)}
+                onClick={() => remove(task.id)}
                 aria-label={`Remover tarefa ${task.title}`}
                 className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
               >
@@ -228,7 +229,7 @@ export function ProjectCard({ project, onEdit }: ProjectCardProps) {
         onOpenChange={setConfirmOpen}
         title="Excluir projeto?"
         description={`"${project.name}" e suas tarefas serão removidos. Esta ação não pode ser desfeita.`}
-        onConfirm={() => remove("projects", project.id)}
+        onConfirm={() => removeProject(project.id)}
       />
     </Card>
   );

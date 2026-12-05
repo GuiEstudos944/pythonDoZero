@@ -16,15 +16,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useDiary, useSettings } from "@/components/providers/data-hooks";
 import { weekMinutes } from "@/lib/stats";
 import { formatMinutes } from "@/lib/utils";
 
 /** Meta semanal de horas, editavel, com progresso da semana atual. */
 export function WeeklyGoalCard() {
-  const { data, updateSettings } = useData();
-  const goalHours = data?.settings.weekly_goal_hours ?? 7;
-  const studiedMinutes = weekMinutes(data?.diary ?? []);
+  const { settings, updateSettings } = useSettings();
+  const { items: diary } = useDiary();
+  const goalHours = settings?.weekly_goal_hours ?? 7;
+  const studiedMinutes = weekMinutes(diary);
   const goalMinutes = goalHours * 60;
   const percent = goalMinutes > 0 ? Math.min(100, Math.round((studiedMinutes / goalMinutes) * 100)) : 0;
 

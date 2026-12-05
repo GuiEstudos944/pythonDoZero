@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { NoteEditor, type NoteFormValues } from "@/components/notes/note-editor";
 import { AiQuickActions } from "@/components/ai/ai-quick-actions";
-import { useData } from "@/components/providers/data-provider";
+import { useFlashcards, useNotes } from "@/components/providers/data-hooks";
 import type { AiFlashcard } from "@/lib/ai";
 import { cn, excerpt, formatDateBR } from "@/lib/utils";
 import type { Note } from "@/types";
@@ -23,8 +23,8 @@ function sortNotes(notes: Note[]): Note[] {
 }
 
 export function NotesView() {
-  const { data, add, update, remove } = useData();
-  const notes = data?.notes ?? [];
+  const { items: notes, add, update, remove } = useNotes();
+  const { add: addFlashcard } = useFlashcards();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -78,10 +78,10 @@ export function NotesView() {
     };
 
     if (selectedNote) {
-      await update("notes", selectedNote.id, payload);
+      await update(selectedNote.id, payload);
       toast.success("Anotação atualizada.");
     } else {
-      const created = await add("notes", payload);
+      const created = await add(payload);
       setCreating(false);
       setSelectedId(created.id);
       toast.success("Anotação criada.");
@@ -90,18 +90,18 @@ export function NotesView() {
 
   const handleDelete = async () => {
     if (!selectedNote) return;
-    await remove("notes", selectedNote.id);
+    await remove(selectedNote.id);
     closeEditor();
     toast.success("Anotação excluída.");
   };
 
   const togglePin = (note: Note) => {
-    void update("notes", note.id, { pinned: !note.pinned });
+    void update(note.id, { pinned: !note.pinned });
   };
 
   const saveFlashcards = async (cards: AiFlashcard[]) => {
     for (const card of cards) {
-      await add("flashcards", {
+      await addFlashcard({
         front: card.front,
         back: card.back,
         deck: selectedNote?.title ?? "Assistente",

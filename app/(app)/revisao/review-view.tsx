@@ -18,15 +18,14 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { FlashcardDialog, type FlashcardFormValues } from "@/components/review/flashcard-dialog";
 import { ReviewSession } from "@/components/review/review-session";
-import { useData } from "@/components/providers/data-provider";
+import { useFlashcards } from "@/components/providers/data-hooks";
 import { REVIEW_INTERVALS } from "@/lib/constants";
 import { dueCards, scheduleReview } from "@/lib/stats";
 import { formatDateBR } from "@/lib/utils";
 import type { Flashcard } from "@/types";
 
 export function ReviewView() {
-  const { data, add, update, remove } = useData();
-  const flashcards = data?.flashcards ?? [];
+  const { items: flashcards, add, update, remove } = useFlashcards();
 
   const [dialog, setDialog] = useState<{ open: boolean; card: Flashcard | null }>({
     open: false,
@@ -48,9 +47,9 @@ export function ReviewView() {
       deck: values.deck?.trim() ? values.deck.trim() : null,
     };
     if (dialog.card) {
-      await update("flashcards", dialog.card.id, payload);
+      await update(dialog.card.id, payload);
     } else {
-      await add("flashcards", {
+      await add({
         ...payload,
         interval_index: 0,
         next_review_at: new Date().toISOString(),
@@ -60,7 +59,7 @@ export function ReviewView() {
   };
 
   const handleReview = async (card: Flashcard, correct: boolean) => {
-    await update("flashcards", card.id, scheduleReview(card, correct));
+    await update(card.id, scheduleReview(card, correct));
   };
 
   const intervalLabel = (card: Flashcard) =>
@@ -171,7 +170,7 @@ export function ReviewView() {
         open={confirmCard !== null}
         onOpenChange={(open) => !open && setConfirmCard(null)}
         title="Excluir card?"
-        onConfirm={() => confirmCard && remove("flashcards", confirmCard.id)}
+        onConfirm={() => confirmCard && remove(confirmCard.id)}
       />
 
       {decks.length > 1 ? (

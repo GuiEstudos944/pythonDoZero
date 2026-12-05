@@ -15,7 +15,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { MarkdownView } from "@/components/shared/markdown-view";
 import { PageHeader } from "@/components/shell/page-header";
-import { useData } from "@/components/providers/data-provider";
+import {
+  useExercises,
+  useNotes,
+  useRoadmap,
+  useSnippets,
+} from "@/components/providers/data-hooks";
 import type { AiContext, AiContextKind } from "@/lib/ai";
 import { computeProgress, groupTopicsByPhase, sortPhases, upcomingTopics } from "@/lib/stats";
 import { cn } from "@/lib/utils";
@@ -33,7 +38,10 @@ interface ContextOption {
  * O streaming vem de /api/ai/chat; o historico fica salvo no Supabase.
  */
 export function AssistantView() {
-  const { data } = useData();
+  const { items: notes } = useNotes();
+  const { items: snippets } = useSnippets();
+  const { items: exercises } = useExercises();
+  const { phases, topics } = useRoadmap();
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -45,12 +53,6 @@ export function AssistantView() {
   const [hasKey, setHasKey] = useState<boolean | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  const notes = data?.notes ?? [];
-  const snippets = data?.snippets ?? [];
-  const exercises = data?.exercises ?? [];
-  const phases = data?.phases ?? [];
-  const topics = data?.topics ?? [];
 
   const progress = useMemo(() => computeProgress(topics), [topics]);
 

@@ -15,13 +15,12 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { SnippetCard } from "@/components/snippets/snippet-card";
 import { SnippetDialog, type SnippetFormValues } from "@/components/snippets/snippet-dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useSnippets } from "@/components/providers/data-hooks";
 import { cn } from "@/lib/utils";
 import type { Snippet } from "@/types";
 
 export function SnippetsView() {
-  const { data, add, update, remove } = useData();
-  const snippets = data?.snippets ?? [];
+  const { items: snippets, add, update, remove } = useSnippets();
 
   const [query, setQuery] = useState("");
   const [language, setLanguage] = useState("all");
@@ -67,9 +66,9 @@ export function SnippetsView() {
       code: values.code,
     };
     if (dialog.snippet) {
-      await update("snippets", dialog.snippet.id, payload);
+      await update(dialog.snippet.id, payload);
     } else {
-      await add("snippets", payload);
+      await add(payload);
     }
   };
 
@@ -166,7 +165,7 @@ export function SnippetsView() {
                   key={snippet.id}
                   snippet={snippet}
                   onEdit={(item) => setDialog({ open: true, snippet: item })}
-                  onDelete={(item) => remove("snippets", item.id)}
+                  onDelete={(item) => remove(item.id)}
                 />
               ))}
             </div>

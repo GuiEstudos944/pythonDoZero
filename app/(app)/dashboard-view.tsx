@@ -31,7 +31,13 @@ import { WeeklyGoalCard } from "@/components/dashboard/weekly-goal-card";
 import { UpcomingTopics } from "@/components/dashboard/upcoming-topics";
 import { PageHeader } from "@/components/shell/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
-import { useData } from "@/components/providers/data-provider";
+import {
+  useDiary,
+  useFlashcards,
+  useNotes,
+  useRoadmap,
+  useSettings,
+} from "@/components/providers/data-hooks";
 import { computeProgress, buildHeatmap, dueCards, recentNotes, weekMinutes, weekMinutesByDay, totalMinutes } from "@/lib/stats";
 import { computeStreak, todayKey } from "@/lib/date";
 import { formatDateBR, formatMinutes } from "@/lib/utils";
@@ -46,19 +52,17 @@ const WeeklyChart = dynamic(
 
 export function DashboardView() {
   const { mode } = useAuth();
-  const { data } = useData();
-
-  const phases = data?.phases ?? [];
-  const topics = data?.topics ?? [];
-  const diary = data?.diary ?? [];
-  const notes = data?.notes ?? [];
-  const flashcards = data?.flashcards ?? [];
+  const { phases, topics } = useRoadmap();
+  const { items: diary } = useDiary();
+  const { items: notes } = useNotes();
+  const { items: flashcards } = useFlashcards();
+  const { settings } = useSettings();
 
   const progress = computeProgress(topics);
   const streak = computeStreak(diary.map((entry) => entry.entry_date));
   const weekTotal = weekMinutes(diary);
   const allTime = totalMinutes(diary);
-  const goalHours = data?.settings.weekly_goal_hours ?? 7;
+  const goalHours = settings?.weekly_goal_hours ?? 7;
   const heatmap = buildHeatmap(diary, 20);
   const chartData = weekMinutesByDay(diary);
   const pendingCards = dueCards(flashcards).length;

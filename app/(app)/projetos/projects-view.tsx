@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { ProjectCard } from "@/components/projects/project-card";
 import { ProjectDialog, type ProjectFormValues } from "@/components/projects/project-dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useProjects } from "@/components/providers/data-hooks";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Project, ProjectStatus } from "@/types";
@@ -22,8 +22,7 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 export function ProjectsView() {
-  const { data, add, update } = useData();
-  const projects = data?.projects ?? [];
+  const { items: projects, add, update } = useProjects();
 
   const [filter, setFilter] = useState<Filter>("all");
   const [dialog, setDialog] = useState<{ open: boolean; project: Project | null }>({
@@ -47,9 +46,9 @@ export function ProjectsView() {
       learnings: values.learnings?.trim() ? values.learnings.trim() : null,
     };
     if (dialog.project) {
-      await update("projects", dialog.project.id, payload);
+      await update(dialog.project.id, payload);
     } else {
-      await add("projects", payload);
+      await add(payload);
     }
   };
 

@@ -10,13 +10,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useIsRestoring, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CollectionKey, DataSnapshot, EntityOf, UserSettings } from "@/types";
 import {
   DEFAULT_SETTINGS,
   createAdapter,
-  createInitialSnapshot,
   isSupabaseConfigured,
-  type DataAdapter,
 } from "@/lib/data";
 import { uid } from "@/lib/utils";
 import { useAuth } from "./auth-provider";
@@ -25,8 +24,14 @@ export type NewEntity<K extends CollectionKey> = Omit<EntityOf<K>, "id" | "creat
   Partial<Pick<EntityOf<K>, "id" | "created_at">>;
 
 interface DataContextValue {
+  /** Snapshot atual (vem do cache em memoria/localStorage enquanto revalida). */
   data: DataSnapshot | null;
+  /** Verdadeiro apenas na primeira carga sem nenhum dado em cache. */
   loading: boolean;
+  /** Verdadeiro na primeira visita absoluta (sem cache) e enquanto restaura. */
+  isFirstLoad: boolean;
+  /** Verdadeiro durante qualquer revalidacao em segundo plano. */
+  isFetching: boolean;
   error: string | null;
   clearError: () => void;
   add: <K extends CollectionKey,>(
@@ -47,6 +52,9 @@ interface DataContextValue {
 
 const DataContext = createContext<DataContextValue | null>(null);
 
+/** Chave unica do snapshot: cache compartilhado por toda a aplicacao. */
+const SNAPSHOT_KEY = ["pyjourney", "snapshot"] as const;
+
 function describeError(err: unknown): string {
   if (err instanceof Error) return err.message;
   return "Ocorreu um erro inesperado ao salvar os dados.";
@@ -54,49 +62,64 @@ function describeError(err: unknown): string {
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
-  const [data, setData] = useState<DataSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const isRestoring = useIsRestoring();
+
+  const userId = user?.id ?? null;
   const [error, setError] = useState<string | null>(null);
 
-  const adapterRef = useRef<DataAdapter | null>(null);
-  const dataRef = useRef<DataSnapshot | null>(null);
+  /** Adaptador estavel por usuario (Supabase quando logado, senao local). */
+  const adapter = useMemo(() => createAdapter(userId), [userId]);
 
+  const authResolved = !authLoading;
+  const enabled = authResolved && (!isSupabaseConfigured || Boolean(user));
+
+  const query = useQuery({
+    queryKey: SNAPSHOT_KEY,
+    queryFn: () => adapter.load(),
+    enabled,
+  });
+
+  // Evita vazar cache entre contas quando o usuario muda.
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    dataRef.current = data;
-  }, [data]);
-
-  const load = useCallback(async (userId: string | null) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const adapter = createAdapter(userId);
-      adapterRef.current = adapter;
-      const snapshot = await adapter.load();
-      setData(snapshot);
-    } catch (err) {
-      setError(describeError(err));
-      setData(createInitialSnapshot());
-    } finally {
-      setLoading(false);
+    const previous = prevUserIdRef.current;
+    if (previous !== undefined && previous !== userId) {
+      queryClient.removeQueries({ queryKey: SNAPSHOT_KEY });
     }
-  }, []);
+    prevUserIdRef.current = userId;
+  }, [userId, queryClient]);
 
-  const reload = useCallback(async () => {
-    await load(user?.id ?? null);
-  }, [load, user?.id]);
-
-  useEffect(() => {
-    if (authLoading) return;
-    if (isSupabaseConfigured && !user) {
-      adapterRef.current = null;
-      setData(null);
-      setLoading(false);
-      return;
-    }
-    void load(user?.id ?? null);
-  }, [authLoading, user, load]);
+  const data = query.data ?? null;
+  const loading = !authLoading && !isRestoring && enabled && query.isPending;
+  // Skeleton discreto apenas quando nao ha nenhum dado em cache para mostrar.
+  const isFirstLoad = !data && !isRestoring && (authLoading || (enabled && query.isPending));
 
   const clearError = useCallback(() => setError(null), []);
+
+  /**
+   * Aplica uma atualizacao otimista no cache e devolve o snapshot anterior
+   * (para rollback em caso de erro).
+   */
+  const applyOptimistic = useCallback(
+    (updater: (prev: DataSnapshot) => DataSnapshot): DataSnapshot | undefined => {
+      const previous = queryClient.getQueryData<DataSnapshot>(SNAPSHOT_KEY);
+      if (previous) queryClient.setQueryData<DataSnapshot>(SNAPSHOT_KEY, updater(previous));
+      return previous;
+    },
+    [queryClient],
+  );
+
+  const rollback = useCallback(
+    (previous: DataSnapshot | undefined) => {
+      if (previous) {
+        queryClient.setQueryData<DataSnapshot>(SNAPSHOT_KEY, previous);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY });
+      }
+    },
+    [queryClient],
+  );
 
   const add = useCallback(
     async <K extends CollectionKey,>(collection: K, input: NewEntity<K>) => {
@@ -106,72 +129,59 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ...input,
       } as EntityOf<K>;
 
-      setData((prev) =>
-        prev
-          ? ({ ...prev, [collection]: [...(prev[collection] as EntityOf<K>[]), row] } as DataSnapshot)
-          : prev,
+      const previous = applyOptimistic(
+        (prev) =>
+          ({
+            ...prev,
+            [collection]: [...(prev[collection] as EntityOf<K>[]), row],
+          }) as DataSnapshot,
       );
 
       try {
-        await adapterRef.current?.insert(collection, row);
+        await adapter.insert(collection, row);
       } catch (err) {
         setError(describeError(err));
-        await reload();
+        rollback(previous);
       }
       return row;
     },
-    [reload],
+    [adapter, applyOptimistic, rollback],
   );
 
   const update = useCallback(
-    async <K extends CollectionKey,>(collection: K, id: string, patch: Partial<EntityOf<K>>) => {
-      setData((prev) =>
-        prev
-          ? ({
-              ...prev,
-              [collection]: (prev[collection] as Array<{ id: string }>).map((item) =>
-                item.id === id ? { ...item, ...patch } : item,
-              ),
-            } as DataSnapshot)
-          : prev,
+    async <K extends CollectionKey,>(
+      collection: K,
+      id: string,
+      patch: Partial<EntityOf<K>>,
+    ) => {
+      const previous = applyOptimistic(
+        (prev) =>
+          ({
+            ...prev,
+            [collection]: (prev[collection] as Array<{ id: string }>).map((item) =>
+              item.id === id ? { ...item, ...patch } : item,
+            ),
+          }) as DataSnapshot,
       );
 
       try {
-        await adapterRef.current?.update(collection, id, patch);
+        await adapter.update(collection, id, patch);
       } catch (err) {
         setError(describeError(err));
-        await reload();
+        rollback(previous);
       }
     },
-    [reload],
+    [adapter, applyOptimistic, rollback],
   );
 
   const remove = useCallback(
     async <K extends CollectionKey,>(collection: K, id: string) => {
-      const adapter = adapterRef.current;
-      const snapshot = dataRef.current;
-
-      try {
-        if (adapter && snapshot) {
-          if (collection === "phases") {
-            const children = snapshot.topics.filter((topic) => topic.phase_id === id);
-            await Promise.all(children.map((topic) => adapter.remove("topics", topic.id)));
-          }
-          if (collection === "projects") {
-            const children = snapshot.projectTasks.filter((task) => task.project_id === id);
-            await Promise.all(children.map((task) => adapter.remove("projectTasks", task.id)));
-          }
-          await adapter.remove(collection, id);
-        }
-      } catch (err) {
-        setError(describeError(err));
-      }
-
-      setData((prev) => {
-        if (!prev) return prev;
+      const previous = applyOptimistic((prev) => {
         const next = {
           ...prev,
-          [collection]: (prev[collection] as Array<{ id: string }>).filter((item) => item.id !== id),
+          [collection]: (prev[collection] as Array<{ id: string }>).filter(
+            (item) => item.id !== id,
+          ),
         } as DataSnapshot;
         if (collection === "phases") {
           next.topics = next.topics.filter((topic) => topic.phase_id !== id);
@@ -181,45 +191,76 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
         return next;
       });
+
+      try {
+        if (collection === "phases") {
+          const children = previous?.topics.filter((topic) => topic.phase_id === id) ?? [];
+          await Promise.all(children.map((topic) => adapter.remove("topics", topic.id)));
+        }
+        if (collection === "projects") {
+          const children =
+            previous?.projectTasks.filter((task) => task.project_id === id) ?? [];
+          await Promise.all(children.map((task) => adapter.remove("projectTasks", task.id)));
+        }
+        await adapter.remove(collection, id);
+      } catch (err) {
+        setError(describeError(err));
+        rollback(previous);
+      }
     },
-    [],
+    [adapter, applyOptimistic, rollback],
   );
 
-  const updateSettings = useCallback(async (patch: Partial<UserSettings>) => {
-    const current = dataRef.current?.settings ?? { ...DEFAULT_SETTINGS };
-    const next = { ...current, ...patch };
-    setData((prev) => (prev ? { ...prev, settings: next } : prev));
-    try {
-      await adapterRef.current?.saveSettings(next);
-    } catch (err) {
-      setError(describeError(err));
-    }
-  }, []);
+  const updateSettings = useCallback(
+    async (patch: Partial<UserSettings>) => {
+      const previous = applyOptimistic((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, ...patch },
+      }));
+      const next = { ...(previous?.settings ?? DEFAULT_SETTINGS), ...patch };
+      try {
+        await adapter.saveSettings(next);
+      } catch (err) {
+        setError(describeError(err));
+        rollback(previous);
+      }
+    },
+    [adapter, applyOptimistic, rollback],
+  );
 
-  const importSnapshot = useCallback(async (snapshot: DataSnapshot) => {
-    try {
-      await adapterRef.current?.replaceAll(snapshot);
-      setData(snapshot);
-    } catch (err) {
-      setError(describeError(err));
-      throw err;
-    }
-  }, []);
+  const importSnapshot = useCallback(
+    async (snapshot: DataSnapshot) => {
+      try {
+        await adapter.replaceAll(snapshot);
+        queryClient.setQueryData<DataSnapshot>(SNAPSHOT_KEY, snapshot);
+      } catch (err) {
+        setError(describeError(err));
+        throw err;
+      }
+    },
+    [adapter, queryClient],
+  );
 
   const resetData = useCallback(async () => {
     try {
-      await adapterRef.current?.clear();
-      const fresh = await adapterRef.current?.load();
-      if (fresh) setData(fresh);
+      await adapter.clear();
+      const fresh = await adapter.load();
+      queryClient.setQueryData<DataSnapshot>(SNAPSHOT_KEY, fresh);
     } catch (err) {
       setError(describeError(err));
     }
-  }, []);
+  }, [adapter, queryClient]);
+
+  const reload = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY });
+  }, [queryClient]);
 
   const value = useMemo<DataContextValue>(
     () => ({
       data,
       loading,
+      isFirstLoad,
+      isFetching: query.isFetching,
       error,
       clearError,
       add,
@@ -233,6 +274,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [
       data,
       loading,
+      isFirstLoad,
+      query.isFetching,
       error,
       clearError,
       add,

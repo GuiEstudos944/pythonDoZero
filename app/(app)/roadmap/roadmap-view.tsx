@@ -11,22 +11,21 @@ import { PageHeader } from "@/components/shell/page-header";
 import { PhaseCard } from "@/components/roadmap/phase-card";
 import { PhaseDialog, type PhaseFormValues } from "@/components/roadmap/phase-dialog";
 import { AiQuickActions } from "@/components/ai/ai-quick-actions";
-import { useData } from "@/components/providers/data-provider";
+import { useRoadmap } from "@/components/providers/data-hooks";
 import { computeProgress, sortPhases } from "@/lib/stats";
 import { roadmapToMarkdown } from "@/lib/export";
 import { buildRoadmapSeed } from "@/lib/roadmap-seed";
 
 export function RoadmapView() {
-  const { data, add } = useData();
-  const phases = sortPhases(data?.phases ?? []);
-  const topics = data?.topics ?? [];
+  const { phases: rawPhases, topics, addPhase, addTopic } = useRoadmap();
+  const phases = sortPhases(rawPhases);
   const progress = computeProgress(topics);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [loadingSeed, setLoadingSeed] = useState(false);
 
   const createPhase = async (values: PhaseFormValues) => {
-    await add("phases", {
+    await addPhase({
       title: values.title,
       description: values.description?.trim() ? values.description : null,
       color: values.color ?? null,
@@ -43,7 +42,7 @@ export function RoadmapView() {
 
       for (let index = 0; index < seed.phases.length; index += 1) {
         const seedPhase = seed.phases[index];
-        const created = await add("phases", {
+        const created = await addPhase({
           title: seedPhase.title,
           description: seedPhase.description,
           color: seedPhase.color,
@@ -55,7 +54,7 @@ export function RoadmapView() {
       for (const seedTopic of seed.topics) {
         const phaseId = idMap.get(seedTopic.phase_id);
         if (!phaseId) continue;
-        await add("topics", {
+        await addTopic({
           phase_id: phaseId,
           title: seedTopic.title,
           description: null,

@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { MarkdownEditor } from "@/components/shared/markdown-editor";
 import { TagInput } from "@/components/shared/tag-input";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useRoadmap } from "@/components/providers/data-hooks";
 import { NOTE_CATEGORIES } from "@/lib/constants";
 import { groupTopicsByPhase, sortPhases } from "@/lib/stats";
 import { formatDateBR } from "@/lib/utils";
@@ -46,14 +46,11 @@ interface NoteEditorProps {
 
 /** Painel de edição de uma anotação, com editor Markdown e metadados. */
 export function NoteEditor({ note, onSave, onDelete, onBack }: NoteEditorProps) {
-  const { data } = useData();
+  const { phases: rawPhases, topics } = useRoadmap();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const phases = useMemo(() => sortPhases(data?.phases ?? []), [data?.phases]);
-  const byPhase = useMemo(
-    () => groupTopicsByPhase(data?.topics ?? []),
-    [data?.topics],
-  );
+  const phases = useMemo(() => sortPhases(rawPhases), [rawPhases]);
+  const byPhase = useMemo(() => groupTopicsByPhase(topics), [topics]);
 
   const {
     register,

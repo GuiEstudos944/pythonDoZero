@@ -18,7 +18,7 @@ import { StatCard } from "@/components/shared/stat-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { DiaryDialog, type DiaryFormValues } from "@/components/diary/diary-dialog";
 import { PomodoroTimer } from "@/components/diary/pomodoro-timer";
-import { useData } from "@/components/providers/data-provider";
+import { useDiary } from "@/components/providers/data-hooks";
 import { MOOD_LABELS } from "@/lib/constants";
 import { computeStreak, todayKey } from "@/lib/date";
 import { totalMinutes, weekMinutes } from "@/lib/stats";
@@ -26,8 +26,7 @@ import { formatDateBR, formatMinutes } from "@/lib/utils";
 import type { DiaryEntry } from "@/types";
 
 export function DiaryView() {
-  const { data, add, update, remove } = useData();
-  const diary = data?.diary ?? [];
+  const { items: diary, add, update, remove } = useDiary();
 
   const [dialog, setDialog] = useState<{ open: boolean; entry: DiaryEntry | null }>({
     open: false,
@@ -53,9 +52,9 @@ export function DiaryView() {
       mood: values.mood,
     };
     if (dialog.entry) {
-      await update("diary", dialog.entry.id, payload);
+      await update(dialog.entry.id, payload);
     } else {
-      await add("diary", payload);
+      await add(payload);
     }
   };
 
@@ -63,9 +62,9 @@ export function DiaryView() {
     const today = todayKey();
     const existing = diary.find((entry) => entry.entry_date === today);
     if (existing) {
-      await update("diary", existing.id, { minutes: existing.minutes + minutes });
+      await update(existing.id, { minutes: existing.minutes + minutes });
     } else {
-      await add("diary", {
+      await add({
         entry_date: today,
         minutes,
         studied: "Sessão Pomodoro",
@@ -202,7 +201,7 @@ export function DiaryView() {
             ? `O registro de ${formatDateBR(confirmEntry.entry_date)} será removido.`
             : undefined
         }
-        onConfirm={() => confirmEntry && remove("diary", confirmEntry.id)}
+        onConfirm={() => confirmEntry && remove(confirmEntry.id)}
       />
     </div>
   );

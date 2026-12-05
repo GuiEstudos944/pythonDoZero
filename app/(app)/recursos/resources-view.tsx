@@ -26,7 +26,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { ResourceDialog, type ResourceFormValues } from "@/components/resources/resource-dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useResources } from "@/components/providers/data-hooks";
 import { RESOURCE_STATUS_LABELS, RESOURCE_TYPE_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Resource, ResourceStatus, ResourceType } from "@/types";
@@ -47,8 +47,7 @@ const STATUS_VARIANT: Record<ResourceStatus, "secondary" | "warning" | "success"
 type Filter = "all" | ResourceStatus;
 
 export function ResourcesView() {
-  const { data, add, update, remove } = useData();
-  const resources = data?.resources ?? [];
+  const { items: resources, add, update, remove } = useResources();
 
   const [filter, setFilter] = useState<Filter>("all");
   const [dialog, setDialog] = useState<{ open: boolean; resource: Resource | null }>({
@@ -80,9 +79,9 @@ export function ResourcesView() {
       status: values.status,
     };
     if (dialog.resource) {
-      await update("resources", dialog.resource.id, payload);
+      await update(dialog.resource.id, payload);
     } else {
-      await add("resources", payload);
+      await add(payload);
     }
   };
 
@@ -217,7 +216,7 @@ export function ResourcesView() {
         open={confirmResource !== null}
         onOpenChange={(open) => !open && setConfirmResource(null)}
         title="Excluir recurso?"
-        onConfirm={() => confirmResource && remove("resources", confirmResource.id)}
+        onConfirm={() => confirmResource && remove(confirmResource.id)}
       />
     </div>
   );

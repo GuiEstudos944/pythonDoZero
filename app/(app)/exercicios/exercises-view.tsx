@@ -23,7 +23,7 @@ import {
   type ExerciseFormValues,
 } from "@/components/exercises/exercise-dialog";
 import { ErrorDialog, type ErrorFormValues } from "@/components/exercises/error-dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useErrorLogs, useExercises } from "@/components/providers/data-hooks";
 import {
   DIFFICULTY_LABELS,
   EXERCISE_STATUS_LABELS,
@@ -43,9 +43,18 @@ const STATUS_VARIANT: Record<ExerciseStatus, "secondary" | "warning" | "success"
 };
 
 export function ExercisesView() {
-  const { data, add, update, remove } = useData();
-  const exercises = data?.exercises ?? [];
-  const errors = data?.errors ?? [];
+  const {
+    items: exercises,
+    add: addExercise,
+    update: updateExercise,
+    remove: removeExercise,
+  } = useExercises();
+  const {
+    items: errors,
+    add: addError,
+    update: updateError,
+    remove: removeError,
+  } = useErrorLogs();
 
   const [exerciseDialog, setExerciseDialog] = useState<{ open: boolean; item: Exercise | null }>({
     open: false,
@@ -78,9 +87,9 @@ export function ExercisesView() {
       status: values.status,
     };
     if (exerciseDialog.item) {
-      await update("exercises", exerciseDialog.item.id, payload);
+      await updateExercise(exerciseDialog.item.id, payload);
     } else {
-      await add("exercises", payload);
+      await addExercise(payload);
     }
   };
 
@@ -92,9 +101,9 @@ export function ExercisesView() {
       solution: values.solution ?? "",
     };
     if (errorDialog.item) {
-      await update("errors", errorDialog.item.id, payload);
+      await updateError(errorDialog.item.id, payload);
     } else {
-      await add("errors", payload);
+      await addError(payload);
     }
   };
 
@@ -287,13 +296,13 @@ export function ExercisesView() {
         open={confirmExercise !== null}
         onOpenChange={(open) => !open && setConfirmExercise(null)}
         title="Excluir exercício?"
-        onConfirm={() => confirmExercise && remove("exercises", confirmExercise.id)}
+        onConfirm={() => confirmExercise && removeExercise(confirmExercise.id)}
       />
       <ConfirmDialog
         open={confirmError !== null}
         onOpenChange={(open) => !open && setConfirmError(null)}
         title="Excluir erro?"
-        onConfirm={() => confirmError && remove("errors", confirmError.id)}
+        onConfirm={() => confirmError && removeError(confirmError.id)}
       />
     </div>
   );

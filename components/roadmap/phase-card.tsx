@@ -23,7 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { useData } from "@/components/providers/data-provider";
+import { useRoadmap } from "@/components/providers/data-hooks";
 import { sortPhases } from "@/lib/stats";
 import { cn, formatDateBR } from "@/lib/utils";
 import type { Topic } from "@/types";
@@ -33,10 +33,18 @@ import { TopicDialog, type TopicFormValues } from "./topic-dialog";
 
 /** Cartao de uma fase do roadmap com seus topicos. */
 export function PhaseCard({ phase }: { phase: Phase }) {
-  const { data, add, update, remove } = useData();
-  const phases = sortPhases(data?.phases ?? []);
+  const {
+    phases: allPhases,
+    topics: allTopics,
+    updatePhase,
+    removePhase,
+    addTopic,
+    updateTopic,
+    removeTopic,
+  } = useRoadmap();
+  const phases = sortPhases(allPhases);
   const phaseIndex = phases.findIndex((item) => item.id === phase.id);
-  const topics = (data?.topics ?? [])
+  const topics = allTopics
     .filter((topic) => topic.phase_id === phase.id)
     .sort((a, b) => a.position - b.position);
 
@@ -54,7 +62,7 @@ export function PhaseCard({ phase }: { phase: Phase }) {
   const [draftTopic, setDraftTopic] = useState("");
 
   const toggleTopic = (topic: Topic, checked: boolean) =>
-    update("topics", topic.id, {
+    updateTopic(topic.id, {
       completed: checked,
       completed_at: checked ? new Date().toISOString() : null,
     });
@@ -62,20 +70,20 @@ export function PhaseCard({ phase }: { phase: Phase }) {
   const movePhase = async (direction: -1 | 1) => {
     const target = phases[phaseIndex + direction];
     if (!target) return;
-    await update("phases", phase.id, { position: target.position });
-    await update("phases", target.id, { position: phase.position });
+    await updatePhase(phase.id, { position: target.position });
+    await updatePhase(target.id, { position: phase.position });
   };
 
   const moveTopic = async (topic: Topic, direction: -1 | 1) => {
     const index = topics.findIndex((item) => item.id === topic.id);
     const target = topics[index + direction];
     if (!target) return;
-    await update("topics", topic.id, { position: target.position });
-    await update("topics", target.id, { position: topic.position });
+    await updateTopic(topic.id, { position: target.position });
+    await updateTopic(target.id, { position: topic.position });
   };
 
   const savePhase = async (values: PhaseFormValues) => {
-    await update("phases", phase.id, {
+    await updatePhase(phase.id, {
       title: values.title,
       description: values.description?.trim() ? values.description : null,
       color: values.color ?? null,
@@ -84,13 +92,13 @@ export function PhaseCard({ phase }: { phase: Phase }) {
 
   const saveTopic = async (values: TopicFormValues) => {
     if (topicDialog.topic) {
-      await update("topics", topicDialog.topic.id, {
+      await updateTopic(topicDialog.topic.id, {
         title: values.title,
         description: values.description?.trim() ? values.description : null,
       });
       return;
     }
-    await add("topics", {
+    await addTopic({
       phase_id: phase.id,
       title: values.title,
       description: values.description?.trim() ? values.description : null,
@@ -103,7 +111,7 @@ export function PhaseCard({ phase }: { phase: Phase }) {
   const addTopicInline = async () => {
     const title = draftTopic.trim();
     if (!title) return;
-    await add("topics", {
+    await addTopic({
       phase_id: phase.id,
       title,
       description: null,
@@ -309,7 +317,7 @@ export function PhaseCard({ phase }: { phase: Phase }) {
         onOpenChange={setConfirmDelete}
         title={`Excluir a fase "${phase.title}"?`}
         description="Todos os topicos desta fase tambem serao removidos. Esta acao nao pode ser desfeita."
-        onConfirm={() => remove("phases", phase.id)}
+        onConfirm={() => removePhase(phase.id)}
       />
       <ConfirmDialog
         open={confirmTopic !== null}
@@ -317,7 +325,7 @@ export function PhaseCard({ phase }: { phase: Phase }) {
         title="Remover topico?"
         description={confirmTopic ? `"${confirmTopic.title}" sera removido do roadmap.` : undefined}
         confirmLabel="Remover"
-        onConfirm={() => confirmTopic && remove("topics", confirmTopic.id)}
+        onConfirm={() => confirmTopic && removeTopic(confirmTopic.id)}
       />
     </Card>
   );
