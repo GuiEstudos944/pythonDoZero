@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="PyJourney">
+  <rect width="32" height="32" rx="8" fill="#3776AB" />
+  <path d="M7 23 L13 15.5 L18 19.5 L24.5 11" fill="none" stroke="#FFD43B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="24.5" cy="11" r="2.6" fill="#FFD43B" />
+</svg>
