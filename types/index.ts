@@ -130,6 +130,55 @@ export interface UserSettings {
   display_name: string | null;
 }
 
+/* --------------------- Integracoes (servidor) --------------------- */
+
+/** Status de uma sincronizacao com o GitHub (tabela sync_logs). */
+export type SyncStatus = "success" | "no_changes" | "error";
+export type SyncTrigger = "manual" | "cron";
+
+export interface SyncLog extends BaseEntity {
+  status: SyncStatus;
+  trigger: SyncTrigger;
+  files: number;
+  message: string | null;
+  error: string | null;
+}
+
+/* ------------------------ Assistente de IA ------------------------ */
+
+export interface ChatConversation extends BaseEntity {
+  title: string;
+  updated_at: string;
+}
+
+export type ChatRole = "user" | "model";
+
+export interface ChatMessage extends BaseEntity {
+  conversation_id: string;
+  role: ChatRole;
+  content: string;
+}
+
+/** Estado das integracoes exibido nas Ajustes (nunca inclui a chave). */
+export interface IntegrationsState {
+  github: {
+    configured: boolean;
+    repo: string | null;
+    repoUrl: string | null;
+    autoSync: boolean;
+    lastSyncAt: string | null;
+    lastStatus: SyncStatus | null;
+    lastFiles: number;
+  };
+  ai: {
+    hasKey: boolean;
+    keyLast4: string | null;
+    model: string;
+    defaultModel: string;
+  };
+  syncLogs: SyncLog[];
+}
+
 /* --------------------- Agregacoes / colecoes ---------------------- */
 
 export interface DataSnapshot {

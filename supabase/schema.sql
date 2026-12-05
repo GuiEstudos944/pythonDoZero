@@ -11,6 +11,9 @@
 --   phases, topics, notes, snippets, diary_entries, projects, project_tasks,
 --   exercises, error_logs, flashcards, resources  +  user_settings
 --
+-- Tabelas das integracoes (GitHub e Assistente de IA):
+--   sync_logs, chat_conversations, chat_messages
+--
 -- Como rodar:
 --   1. Supabase > SQL Editor > New query.
 --   2. Cole TODO o conteudo deste arquivo e clique em "Run".
@@ -160,12 +163,61 @@ create table if not exists public.resources (
   created_at timestamptz not null default now()
 );
 
--- Configuracoes do usuario (uma linha por usuario; user_id e a chave primaria)
+-- Configuracoes do usuario (uma linha por usuario; user_id e a chave primaria).
+-- Inclui as colunas das integracoes (GitHub e Assistente de IA).
 create table if not exists public.user_settings (
-  user_id           uuid primary key default auth.uid() references auth.users (id) on delete cascade,
-  weekly_goal_hours integer not null default 7,
-  display_name      text,
-  updated_at        timestamptz not null default now()
+  user_id                  uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  weekly_goal_hours        integer not null default 7,
+  display_name             text,
+  -- GitHub
+  github_auto_sync         boolean not null default false,
+  github_last_sync_at      timestamptz,
+  github_last_sync_status  text,
+  github_last_sync_files   integer not null default 0,
+  -- Assistente de IA (Gemini) - chave guardada criptografada (AES-256-GCM)
+  gemini_api_key_encrypted text,
+  gemini_model             text,
+  updated_at               timestamptz not null default now()
+);
+
+-- Garante as novas colunas em bancos ja existentes (idempotente).
+alter table public.user_settings
+  add column if not exists github_auto_sync         boolean not null default false,
+  add column if not exists github_last_sync_at      timestamptz,
+  add column if not exists github_last_sync_status  text,
+  add column if not exists github_last_sync_files   integer not null default 0,
+  add column if not exists gemini_api_key_encrypted text,
+  add column if not exists gemini_model             text;
+
+-- Historico de sincronizacoes com o GitHub
+create table if not exists public.sync_logs (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  status     text not null default 'success' check (status in ('success', 'no_changes', 'error')),
+  trigger    text not null default 'manual' check (trigger in ('manual', 'cron')),
+  files      integer not null default 0,
+  message    text,
+  error      text,
+  created_at timestamptz not null default now()
+);
+
+-- Conversas do assistente de IA
+create table if not exists public.chat_conversations (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  title      text not null default 'Nova conversa',
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+-- Mensagens do assistente de IA
+create table if not exists public.chat_messages (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  conversation_id uuid not null references public.chat_conversations (id) on delete cascade,
+  role            text not null check (role in ('user', 'model')),
+  content         text not null default '',
+  created_at      timestamptz not null default now()
 );
 
 -- ------------------------------------------------------------------
@@ -184,6 +236,10 @@ create index if not exists exercises_user_idx        on public.exercises (user_i
 create index if not exists error_logs_user_idx       on public.error_logs (user_id);
 create index if not exists flashcards_user_idx       on public.flashcards (user_id);
 create index if not exists resources_user_idx        on public.resources (user_id);
+create index if not exists sync_logs_user_idx        on public.sync_logs (user_id);
+create index if not exists chat_conversations_user_idx on public.chat_conversations (user_id);
+create index if not exists chat_messages_user_idx    on public.chat_messages (user_id);
+create index if not exists chat_messages_conversation_idx on public.chat_messages (conversation_id);
 
 -- ------------------------------------------------------------------
 -- 3) ROW LEVEL SECURITY
@@ -197,7 +253,7 @@ begin
   foreach tbl in array array[
     'phases', 'topics', 'notes', 'snippets', 'diary_entries', 'projects',
     'project_tasks', 'exercises', 'error_logs', 'flashcards', 'resources',
-    'user_settings'
+    'user_settings', 'sync_logs', 'chat_conversations', 'chat_messages'
   ]
   loop
     execute format('alter table public.%I enable row level security;', tbl);

@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { NoteEditor, type NoteFormValues } from "@/components/notes/note-editor";
+import { AiQuickActions } from "@/components/ai/ai-quick-actions";
 import { useData } from "@/components/providers/data-provider";
+import type { AiFlashcard } from "@/lib/ai";
 import { cn, excerpt, formatDateBR } from "@/lib/utils";
 import type { Note } from "@/types";
 
@@ -95,6 +97,19 @@ export function NotesView() {
 
   const togglePin = (note: Note) => {
     void update("notes", note.id, { pinned: !note.pinned });
+  };
+
+  const saveFlashcards = async (cards: AiFlashcard[]) => {
+    for (const card of cards) {
+      await add("flashcards", {
+        front: card.front,
+        back: card.back,
+        deck: selectedNote?.title ?? "Assistente",
+        interval_index: 0,
+        next_review_at: new Date().toISOString(),
+        last_reviewed_at: null,
+      });
+    }
   };
 
   return (
@@ -238,13 +253,24 @@ export function NotesView() {
 
           <div className={cn(!showEditor && "hidden lg:block")}>
             {showEditor ? (
-              <NoteEditor
-                key={selectedNote?.id ?? "new"}
-                note={selectedNote}
-                onSave={handleSave}
-                onDelete={handleDelete}
-                onBack={closeEditor}
-              />
+              <div className="space-y-4">
+                {selectedNote ? (
+                  <AiQuickActions
+                    actions={["explain", "summarize", "flashcards", "exercises"]}
+                    kind="note"
+                    label={selectedNote.title}
+                    content={`# ${selectedNote.title}\n\n${selectedNote.content}`}
+                    onSaveFlashcards={saveFlashcards}
+                  />
+                ) : null}
+                <NoteEditor
+                  key={selectedNote?.id ?? "new"}
+                  note={selectedNote}
+                  onSave={handleSave}
+                  onDelete={handleDelete}
+                  onBack={closeEditor}
+                />
+              </div>
             ) : (
               <div className="flex h-full min-h-[420px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 p-8 text-center">
                 <NotebookPen className="h-8 w-8 text-muted-foreground" />

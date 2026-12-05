@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CodeBlock } from "@/components/shared/code-block";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
+import { AiQuickActions } from "@/components/ai/ai-quick-actions";
 import { PageHeader } from "@/components/shell/page-header";
 import {
   ExerciseDialog,
@@ -176,6 +177,13 @@ export function ExercisesView() {
                   <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                     {exercise.statement}
                   </p>
+                  <AiQuickActions
+                    className="pt-1"
+                    actions={["review_code", "hint"]}
+                    kind="exercise"
+                    label={exercise.title}
+                    content={`Enunciado:\n${exercise.statement}\n\nMinha solução:\n${exercise.solution || "(ainda não resolvi)"}`}
+                  />
                 </CardHeader>
                 {exercise.solution ? (
                   <CardContent className="pt-0">

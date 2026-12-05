@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Bot,
   CalendarDays,
   Code2,
   FolderKanban,
@@ -45,7 +46,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Sistema",
-    items: [{ href: "/ajustes", label: "Ajustes", icon: Settings }],
+    items: [
+      { href: "/assistente", label: "Assistente", icon: Bot },
+      { href: "/ajustes", label: "Ajustes", icon: Settings },
+    ],
   },
 ];
 

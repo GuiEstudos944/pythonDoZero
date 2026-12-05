@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CodeBlock } from "@/components/shared/code-block";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { AiQuickActions } from "@/components/ai/ai-quick-actions";
 import type { Snippet } from "@/types";
 
 interface SnippetCardProps {
@@ -75,8 +76,14 @@ export function SnippetCard({ snippet, onEdit, onDelete }: SnippetCardProps) {
         ) : null}
       </CardHeader>
 
-      <CardContent className="flex-1 pt-0">
+      <CardContent className="flex-1 space-y-3 pt-0">
         <CodeBlock code={snippet.code} language={snippet.language} />
+        <AiQuickActions
+          actions={["review_code", "hint"]}
+          kind="snippet"
+          label={snippet.title}
+          content={`\`\`\`${snippet.language}\n${snippet.code}\n\`\`\``}
+        />
       </CardContent>
 
       <ConfirmDialog

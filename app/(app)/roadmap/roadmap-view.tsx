@@ -10,8 +10,10 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shell/page-header";
 import { PhaseCard } from "@/components/roadmap/phase-card";
 import { PhaseDialog, type PhaseFormValues } from "@/components/roadmap/phase-dialog";
+import { AiQuickActions } from "@/components/ai/ai-quick-actions";
 import { useData } from "@/components/providers/data-provider";
 import { computeProgress, sortPhases } from "@/lib/stats";
+import { roadmapToMarkdown } from "@/lib/export";
 import { buildRoadmapSeed } from "@/lib/roadmap-seed";
 
 export function RoadmapView() {
@@ -97,6 +99,13 @@ export function RoadmapView() {
             </p>
           </div>
           <Progress value={progress.percent} aria-label={`Progresso geral: ${progress.percent}%`} />
+          <AiQuickActions
+            className="pt-1"
+            actions={["study_today"]}
+            kind="roadmap"
+            label="Meu roadmap"
+            content={roadmapToMarkdown(phases, topics)}
+          />
         </CardContent>
       </Card>
 
